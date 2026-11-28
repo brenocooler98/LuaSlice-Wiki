@@ -1,4 +1,4 @@
-const VERSION = 'luaslice-wiki-v2';
+const VERSION = 'luaslice-wiki-v3';
 const CORE = [
   './',
   'index.html',
@@ -6,6 +6,9 @@ const CORE = [
   'app.js',
   'content.js',
   'generator.js',
+  'playground.js',
+  'lua-runtime.js',
+  'vendor/fengari-web.js',
   'vendor/marked.min.js',
   'vendor/highlight.min.js',
   'icons/logo.webp',

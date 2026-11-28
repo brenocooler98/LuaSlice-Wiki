@@ -44,9 +44,9 @@
       scopes: {
         song: { name: 'Song', fields: ['song'], global: true, path: function (s, ext) { return 'mods/' + s.mod + '/gameplay/songs/' + s.song + '/script' + ext; } },
         stage: { name: 'Stage', fields: ['stage'], path: function (s) { return 'mods/' + s.mod + '/stages/' + s.stage + '.lua'; } },
-        character: { name: 'Character', fields: ['character'], global: true, path: function (s, ext) { return 'mods/' + s.mod + '/scripts/characters/' + s.character + ext; } },
+        character: { name: 'Character', fields: ['character'], global: true, path: function (s, ext) { return 'mods/scripts/characters/' + s.character + ext; } },
         global: { name: 'Every song', fields: ['name'], global: true, path: function (s, ext) { return 'mods/' + s.mod + '/scripts/' + (ext === '.luag' ? 'luag/' : 'lua/') + s.name + ext; } },
-        menu: { name: 'Main menu', fields: ['name'], global: true, path: function (s, ext) { return 'mods/' + s.mod + '/scripts/menu/' + s.name + ext; } }
+        menu: { name: 'Main menu', fields: ['name'], path: function (s, ext) { return 'mods/' + s.mod + '/scripts/menu/' + s.name + ext; } }
       },
       ext: function (g) { return g ? '.luag' : '.lua'; },
       features: [
@@ -714,8 +714,54 @@
     return st;
   }
 
+  function b64e(str) {
+    var bytes = new TextEncoder().encode(str), bin = '';
+    for (var i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+    return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  }
+  function b64d(s) {
+    s = s.replace(/-/g, '+').replace(/_/g, '/');
+    while (s.length % 4) s += '=';
+    var bin = atob(s), bytes = new Uint8Array(bin.length);
+    for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    return new TextDecoder().decode(bytes);
+  }
+
+  function diff(st) {
+    var d = defaults(), out = {};
+    Object.keys(st).forEach(function (k) { if (k !== 'f' && st[k] !== d[k]) out[k] = st[k]; });
+    var f = {};
+    Object.keys(st.f[st.api]).forEach(function (id) {
+      var cur = st.f[st.api][id], def = d.f[st.api][id], ch = {};
+      Object.keys(cur).forEach(function (k) { if (cur[k] !== def[k]) ch[k] = cur[k]; });
+      if (Object.keys(ch).length) f[id] = ch;
+    });
+    out.f = f;
+    out.api = st.api;
+    return out;
+  }
+
+  function fromShared(src) {
+    var st = defaults();
+    if (!src || typeof src !== 'object') return st;
+    if (APIS[src.api]) st.api = src.api;
+    Object.keys(st).forEach(function (k) { if (k !== 'f' && k !== 'api' && src[k] != null) st[k] = src[k]; });
+    var f = src.f || {};
+    Object.keys(st.f[st.api]).forEach(function (id) {
+      var cur = st.f[st.api][id], v = f[id] || {};
+      cur.on = v.on === true;
+      Object.keys(cur).forEach(function (k) { if (k !== 'on' && v[k] != null) cur[k] = v[k]; });
+    });
+    if (!APIS[st.api].scopes[st.scope]) st.scope = 'song';
+    return st;
+  }
+
   function load() {
     var st = defaults();
+    var shared = /^#generator\/c=([A-Za-z0-9_-]+)/.exec(location.hash);
+    if (shared) {
+      try { return fromShared(JSON.parse(b64d(shared[1]))); } catch (e) {}
+    }
     try {
       var saved = JSON.parse(localStorage.getItem(STORE_KEY) || 'null');
       if (saved && typeof saved === 'object') {
@@ -847,6 +893,8 @@
     var dlBtn = el('button', { type: 'button', cls: 'text-btn solid', text: 'Download' });
     var pathBtn = el('button', { type: 'button', cls: 'text-btn', text: 'Copy path' });
     var resetBtn = el('button', { type: 'button', cls: 'link-btn', text: 'Reset everything' });
+    var tryBtn = el('button', { type: 'button', cls: 'text-btn', text: 'Try in playground ▶' });
+    var shareBtn = el('button', { type: 'button', cls: 'text-btn', text: 'Share link' });
 
     var left = el('div', { cls: 'gen-form' }, [
       el('h2', { text: 'API' }), apiRow,
@@ -859,6 +907,7 @@
       el('div', { cls: 'gen-out-head' }, [el('span', { text: 'Save as' }), pathEl]),
       el('div', { cls: 'code gen-code' }, [pre]),
       el('div', { cls: 'gen-actions' }, [copyBtn, pathBtn, dlBtn]),
+      el('div', { cls: 'gen-actions gen-actions-2' }, [tryBtn, shareBtn]),
       usedEl, docLink
     ]);
     var jump = el('button', { type: 'button', cls: 'gen-jump', text: 'View code ↓' });
@@ -994,6 +1043,18 @@
       a.remove();
       setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
       helpers.toast('Downloaded ' + current.file);
+    });
+    tryBtn.addEventListener('click', function () {
+      if (helpers.playground) helpers.playground(current.code, st.api);
+    });
+    shareBtn.addEventListener('click', function () {
+      var data = diff(st);
+      Object.keys(st.f[st.api]).forEach(function (id) {
+        if (st.f[st.api][id].on) { data.f[id] = data.f[id] || {}; data.f[id].on = true; }
+        else if (data.f[id]) { delete data.f[id].on; if (!Object.keys(data.f[id]).length) delete data.f[id]; }
+      });
+      var url = location.href.split('#')[0] + '#generator/c=' + b64e(JSON.stringify(data));
+      helpers.copy(url).then(function () { helpers.toast('Share link copied'); }, function () { helpers.toast('Copy failed'); });
     });
     resetBtn.addEventListener('click', function () {
       st = defaults();
