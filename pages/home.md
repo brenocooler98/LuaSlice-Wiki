@@ -6,7 +6,7 @@
 LuaSlice is a Friday Night Funkin' engine based on V-Slice. You can write mods for it in Lua or Haxe, and it also runs Psych Engine 1.0.4 Lua scripts.
 
 </div>
-<img class="home-logo" src="logo.png" alt="LuaSlice Engine logo">
+<img class="home-logo" src="icons/logo.webp" alt="LuaSlice Engine logo">
 </div>
 
 ## Where to start

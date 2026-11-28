@@ -5,6 +5,24 @@
   var results = $('#results'), q = $('#q'), body = document.body;
   var order = [];
   var current = null;
+  var htmlCache = {};
+
+  W.pages.generator = { title: 'Script generator', md: '', tool: 'generator.js' };
+  if (!W.groups.some(function (g) { return g.pages.indexOf('generator') >= 0; })) {
+    W.groups.splice(1, 0, { name: 'Tools', pages: ['generator'] });
+  }
+
+  var loaded = {};
+  function loadScript(src) {
+    if (!loaded[src]) loaded[src] = new Promise(function (ok, fail) {
+      var sc = document.createElement('script');
+      sc.src = src;
+      sc.onload = ok;
+      sc.onerror = function () { delete loaded[src]; fail(); };
+      document.head.appendChild(sc);
+    });
+    return loaded[src];
+  }
 
   function slug(s) {
     return s.toLowerCase().replace(/`/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || 'section';
@@ -109,7 +127,7 @@
       var code = pre.querySelector('code');
       var m = code && code.className.match(/language-(\w+)/);
       var lang = m ? m[1] : '';
-      var map = { haxe: 'javascript', nx: 'javascript' };
+      var map = { nx: 'javascript' };
       if (code && window.hljs) {
         if (lang && !map[lang] && !hljs.getLanguage(lang)) code.className = '';
         if (map[lang]) code.className = 'language-' + map[lang];
@@ -169,12 +187,33 @@
     heads.forEach(function (h) { spy.observe(h); });
   }
 
+  function renderTool(page) {
+    doc.innerHTML = '<p class="loading">Loading ' + esc(page.title.toLowerCase()) + '…</p>';
+    var id = current;
+    loadScript(page.tool).then(function () {
+      if (current !== id) return;
+      window.LuaSliceGenerator.mount(doc, { copy: copyText, toast: showToast });
+    }, function () {
+      if (current === id) doc.innerHTML = '<h1>' + esc(page.title) + '</h1><p>Could not load this tool. Check your connection and try again.</p>';
+    });
+  }
+
   function render(id) {
     current = id;
-    doc.innerHTML = marked.parse(W.pages[id].md, { gfm: true });
-    decorate();
-    buildPager();
-    buildToc();
+    var page = W.pages[id];
+    body.classList.toggle('tool', !!page.tool);
+    if (page.tool) {
+      renderTool(page);
+      buildPager();
+      toc.hidden = true;
+      toc.innerHTML = '';
+    } else {
+      if (!htmlCache[id]) htmlCache[id] = marked.parse(page.md, { gfm: true });
+      doc.innerHTML = htmlCache[id];
+      decorate();
+      buildPager();
+      buildToc();
+    }
     nav.querySelectorAll('a').forEach(function (a) {
       var on = a.dataset.id === id;
       a.classList.toggle('on', on);
@@ -208,8 +247,12 @@
   function buildIndex() {
     order.forEach(function (id) {
       var page = W.pages[id], head = page.title, buf = [];
+      if (page.tool) {
+        index.push({ id: id, page: page.title, head: page.title, text: 'Generate Lua scripts and templates for the LuaSlice Lua API (.lua .luag) and the Psych Lua API (.luap .luapg): sprites, camera bop, note types, chart events, sounds, shaders, menus, options.' });
+        return;
+      }
       var flush = function () {
-        if (buf.length) index.push({ id: id, page: page.title, head: head, text: buf.join(' '), sec: slug(head) });
+        if (buf.length) index.push({ id: id, page: page.title, head: head, text: buf.join(' ') });
         buf = [];
       };
       var fence = false;
@@ -219,6 +262,11 @@
         if (h) { flush(); head = h[1]; } else buf.push(line);
       });
       flush();
+    });
+    index.forEach(function (e) {
+      e.headLow = e.head.toLowerCase();
+      e.textLow = e.text.toLowerCase();
+      e.hay = e.headLow + ' ' + e.textLow;
     });
   }
 
@@ -236,12 +284,12 @@
     var words = term.split(/\s+/);
     var hits = [];
     index.forEach(function (e) {
-      var hay = (e.head + ' ' + e.text).toLowerCase(), score = 0;
+      var score = 0;
       for (var i = 0; i < words.length; i++) {
-        if (hay.indexOf(words[i]) < 0) return;
-        if (e.head.toLowerCase().indexOf(words[i]) >= 0) score += 5;
+        if (e.hay.indexOf(words[i]) < 0) return;
+        if (e.headLow.indexOf(words[i]) >= 0) score += 5;
       }
-      hits.push({ e: e, score: score + (e.head.toLowerCase() === term ? 10 : 0) });
+      hits.push({ e: e, score: score + (e.headLow === term ? 10 : 0) });
     });
     hits.sort(function (a, b) { return b.score - a.score; });
     hits = hits.slice(0, 30);
@@ -249,17 +297,26 @@
     results.hidden = false;
     if (!hits.length) { results.innerHTML = '<p class="none">No matches for “' + esc(term) + '”.</p>'; return; }
     results.innerHTML = '<ul>' + hits.map(function (h) {
-      var e = h.e, t = e.text, at = t.toLowerCase().indexOf(words[0]);
+      var e = h.e, t = e.text, at = e.textLow.indexOf(words[0]);
       var snip = at < 0 ? '' : (at > 30 ? '…' : '') + t.slice(Math.max(0, at - 30), at + 70).replace(/[`#*|]/g, '');
       var sec = e.head === e.page ? '' : '/' + slug(e.head);
       return '<li><a href="#' + e.id + sec + '"><b>' + mark(e.head, words) + '</b><small>' + esc(e.page) + '</small><span>' + mark(snip, words) + '</span></a></li>';
     }).join('') + '</ul>';
   }
 
-  q.addEventListener('input', function () { search(q.value); });
+  var searchTimer = 0;
+  q.addEventListener('input', function () {
+    clearTimeout(searchTimer);
+    searchTimer = setTimeout(function () { search(q.value); }, 70);
+  });
   q.addEventListener('keydown', function (e) {
     if (e.key === 'Escape') { q.value = ''; search(''); q.blur(); }
-    if (e.key === 'Enter') { var a = results.querySelector('a'); if (a) { location.hash = a.getAttribute('href'); } }
+    if (e.key === 'Enter') {
+      clearTimeout(searchTimer);
+      search(q.value);
+      var a = results.querySelector('a');
+      if (a) location.hash = a.getAttribute('href');
+    }
   });
   results.addEventListener('click', function () { setTimeout(function () { q.value = ''; search(''); }, 0); });
   document.addEventListener('keydown', function (e) {

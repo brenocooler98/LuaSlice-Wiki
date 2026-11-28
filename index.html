@@ -19,6 +19,7 @@
 <link rel="icon" type="image/png" sizes="64x64" href="icons/favicon-64.png">
 <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="preload" href="content.js" as="script">
 <link rel="stylesheet" href="style.css">
 <script>
 try { var t = localStorage.getItem('luaslice-wiki-theme'); if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t; else if (matchMedia('(prefers-color-scheme: light)').matches) document.documentElement.dataset.theme = 'light'; } catch (e) {}
@@ -27,7 +28,7 @@ try { if (sessionStorage.getItem('luaslice-wiki-intro') === '1' || matchMedia('(
 </head>
 <body>
 <div id="progress" aria-hidden="true"></div>
-<div id="intro" aria-hidden="true"><img src="logo.png" alt=""></div>
+<div id="intro" aria-hidden="true"><img src="icons/logo.webp" alt="" width="300" height="322" fetchpriority="high"></div>
 <a class="skip" href="#content">Skip to content</a>
 
 <header class="topbar">
@@ -46,7 +47,7 @@ try { if (sessionStorage.getItem('luaslice-wiki-intro') === '1' || matchMedia('(
 
 <aside class="sidebar" id="sidebar" aria-label="Wiki navigation">
   <a class="brand desktop-only" href="#home">
-    <img class="side-logo" src="logo.png" alt="LuaSlice Engine">
+    <img class="side-logo" src="icons/logo.webp" alt="LuaSlice Engine" width="130" height="140">
     <span class="sr">LuaSlice Wiki home</span>
   </a>
   <div class="search">
@@ -78,9 +79,9 @@ try { if (sessionStorage.getItem('luaslice-wiki-intro') === '1' || matchMedia('(
 
 <div class="ai-note" role="note">AI helped build this website</div>
 
-<script src="https://cdnjs.cloudflare.com/ajax/libs/marked/12.0.2/marked.min.js" crossorigin="anonymous"></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js" crossorigin="anonymous"></script>
-<script src="content.js"></script>
-<script src="app.js"></script>
+<script src="vendor/marked.min.js" defer></script>
+<script src="vendor/highlight.min.js" defer></script>
+<script src="content.js" defer></script>
+<script src="app.js" defer></script>
 </body>
 </html>

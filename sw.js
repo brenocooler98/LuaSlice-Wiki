@@ -1,11 +1,14 @@
-const VERSION = 'luaslice-wiki-v1';
+const VERSION = 'luaslice-wiki-v2';
 const CORE = [
   './',
   'index.html',
   'style.css',
   'app.js',
   'content.js',
-  'logo.png',
+  'generator.js',
+  'vendor/marked.min.js',
+  'vendor/highlight.min.js',
+  'icons/logo.webp',
   'manifest.webmanifest',
   'icons/icon-192.png',
   'icons/icon-512.png',
@@ -14,11 +17,8 @@ const CORE = [
   'icons/apple-touch-icon.png',
   'icons/favicon-64.png'
 ];
-const CDN = [
-  'https://cdnjs.cloudflare.com/ajax/libs/marked/12.0.2/marked.min.js',
-  'https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js'
-];
 const OPTIONAL = [
+  'logo.png',
   'fonts/vcr.ttf',
   'fonts/vcr-bold.ttf',
   'cursor/cursor-default.png',
@@ -29,9 +29,9 @@ self.addEventListener('install', (event) => {
   event.waitUntil((async () => {
     const cache = await caches.open(VERSION);
     await cache.addAll(CORE.map((u) => new Request(u, { cache: 'reload' })));
-    await Promise.all(CDN.concat(OPTIONAL).map(async (u) => {
+    await Promise.all(OPTIONAL.map(async (u) => {
       try {
-        const res = await fetch(new Request(u, { mode: u.startsWith('http') ? 'cors' : 'same-origin', cache: 'reload' }));
+        const res = await fetch(new Request(u, { cache: 'reload' }));
         if (res.ok) await cache.put(u, res);
       } catch (e) {}
     }));
@@ -83,11 +83,7 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  if (url.origin === location.origin) {
-    if (/\.(png|jpe?g|gif|svg|webp|ico|ttf|otf|woff2?)$/i.test(url.pathname)) event.respondWith(cacheFirst(req));
-    else event.respondWith(networkFirst(req));
-    return;
-  }
-
-  if (url.hostname === 'cdnjs.cloudflare.com') event.respondWith(cacheFirst(req));
+  if (url.origin !== location.origin) return;
+  const asset = /\.(png|jpe?g|gif|svg|webp|ico|ttf|otf|woff2?)$/i.test(url.pathname) || url.pathname.includes('/vendor/');
+  event.respondWith(asset ? cacheFirst(req) : networkFirst(req));
 });
